@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>Task Detail</title>
+</head>
+<body>
+    <h1 th:text="${task.title}"></h1>
+    <p>Description: <span th:text="${task.description}"></span></p>
+    <p>Due Date: <span th:text="${task.dueDate}"></span></p>
+    <p>Completed: <span th:text="${task.completed}"></span></p>
+    <a th:href="@{/tasks}">Back to list</a>
+</body>
+</html>
