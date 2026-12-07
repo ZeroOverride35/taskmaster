@@ -1,9 +1,18 @@
 package net.skillspire.taskmaster.model;
-import org.springframework.format.annotation.DateTimeFormat;
 import java.time.LocalDate;
 
+import org.springframework.format.annotation.DateTimeFormat;
 
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+
+@Entity
 public class Task {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
     private String title;
     private String description;
@@ -33,5 +42,15 @@ public class Task {
     public void setCompleted(boolean completed) {
         this.completed = completed;
     }
+    public boolean isOverdue(LocalDate today) {
+    if (today == null) {
+        throw new IllegalArgumentException("today must not be null");
+    }
+    if (completed || dueDate == null) {
+        return false;
+    }
+    return dueDate.isBefore(today);
+}
+
 
 }
