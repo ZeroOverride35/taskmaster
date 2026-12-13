@@ -52,5 +52,18 @@ public class Task {
     return dueDate.isBefore(today);
 }
 
+    @Override
+    public String toString() {
+        return "Task{" +
+                "id=" + id +
+                ", title='" + title + '\'' +
+                ", description='" + description + '\'' +
+                ", completed=" + completed +
+                ", dueDate=" + dueDate +
+                '}';
+    
+
+}
+
 
 }
