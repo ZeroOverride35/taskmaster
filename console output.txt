@@ -1,0 +1,26 @@
+console output evidence:
+
+thrown exception:
+ 2026-12-14T00:54:18.176-08:00  INFO 18104 --- [taskmaster] [nio-8080-exec-2] n.s.taskmaster.aspect.LoggingAspect      : Calling findById with [-1]
+  2026-12-14T00:54:18.206-08:00 ERROR 18104 --- [taskmaster] [nio-8080-exec-2] n.s.taskmaster.aspect.LoggingAspect      : findById threw IllegalArgumentException: Invalid ID in findById: -1 (must not
+  be null or negative)
+  2026-12-14T00:54:18.243-08:00 ERROR 18104 --- [taskmaster] [nio-8080-exec-2] o.a.c.c.C.[.[.[/].[dispatcherServlet]    : Servlet.service() for servlet [dispatcherServlet] in context with path [] threw
+  exception [Request processing failed: java.lang.IllegalArgumentException: Invalid ID in findById: -1 (must not be null or negative)] with root cause
+  
+  java.lang.IllegalArgumentException: Invalid ID in findById: -1 (must not be null or negative)
+          at net.skillspire.taskmaster.aspect.ValidationAspect.validateId(ValidationAspect.java:22) ~[classes/:na]
+          at java.base/jdk.internal.reflect.DirectMethodHandleAccessor.invoke(DirectMethodHandleAccessor.java:103) ~[na:na]
+          at java.base/java.lang.reflect.Method.invoke(Method.java:580) ~[na:na]
+          at org.springframework.aop.aspectj.AbstractAspectJAdvice.invokeAdviceMethodWithGivenArgs(AbstractAspectJAdvice.java:648) ~[spring-aop-7.1.0.jar:7.1.0]
+  
+
+successful run: 
+  2026-12-14T00:55:49.886-08:00  INFO 18104 --- [taskmaster] [nio-8080-exec-4] n.s.taskmaster.aspect.LoggingAspect      : Calling add with [Task{id=null, title='test', description='testing add task
+  logging', completed=false, dueDate=2026-12-14}]
+  2026-12-14T00:55:50.317-08:00  INFO 18104 --- [taskmaster] [nio-8080-exec-4] n.s.taskmaster.aspect.PerformanceAspect  : save took 410 ms
+  2026-12-14T00:55:50.322-08:00  INFO 18104 --- [taskmaster] [nio-8080-exec-4] n.s.taskmaster.aspect.LoggingAspect      : add returned Task{id=1, title='test', description='testing add task logging',
+  completed=false, dueDate=2026-12-14}
+  2026-12-14T00:55:50.447-08:00  INFO 18104 --- [taskmaster] [nio-8080-exec-5] n.s.taskmaster.aspect.LoggingAspect      : Calling findByCompleted with [null]
+  2026-12-14T00:55:50.886-08:00  INFO 18104 --- [taskmaster] [nio-8080-exec-5] n.s.taskmaster.aspect.PerformanceAspect  : findAll took 439 ms
+  2026-12-14T00:55:50.887-08:00  INFO 18104 --- [taskmaster] [nio-8080-exec-5] n.s.taskmaster.aspect.LoggingAspect      : findByCompleted returned [Task{id=1, title='test', description='testing add
+  task logging', completed=false, dueDate=2026-12-14}]
