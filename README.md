@@ -1,29 +1,65 @@
- # Taskmaster
-  
-  A Spring MVC task manager built with Spring Boot and Thymeleaf. Tasks are kept in an in-memory list, so they reset when the app restarts. The app runs on port 8090.
-  
-  ## How the project maps to MVC
-  
-  The **Model** is `Task.java` in the `model` package, the blueprint for a task's data (id, title, description, completed, due date). The **View** is the Thymeleaf templates in
-  `src/main/resources/templates` (`tasks.html`, `task-form.html`, `task-detail.html`, `task-edit.html`, `task-not-found.html`), which only display the data they are handed. The
-  **Controller** is `TaskController.java` in the `controller` package: it receives the browser's request, asks `TaskService` (the "clerk" in the `service` package, which holds the in-memory
-  list of tasks) for the data, puts it in the Model, and returns the name of the view to show. For example, a request for `/tasks` goes browser -> `TaskController` -> `TaskService` -> list
-  of `Task` objects, and then back through the controller to `tasks.html`, which is sent to the browser. The templates never touch the list directly, so the data, the logic and the pages can
-  each change without breaking the others.
-  
-  ## Tests (Assignment 2)
-  
-  Run all tests with `.\mvnw.cmd test`. There are 17 test methods in 4 classes, plus the generated `TaskmasterApplicationTests` that checks the app starts (18 total, all passing).
-  
-  | Test class | Layer | What it covers |
-  |---|---|---|
-  | `TaskTest` (5 tests) | Plain JUnit 5, no Spring | `Task.isOverdue(LocalDate today)`: due yesterday and not done is overdue; due today is not overdue; a completed task is never overdue;
-  no due date is not overdue; a `null` today throws `IllegalArgumentException`. Uses `@BeforeEach`, `assertTrue`/`assertFalse`, `assertEquals`, `assertThrows`. |
-  | `TaskRepositoryTest` (3 tests) | `@DataJpaTest` with in-memory H2 | The custom queries `findByCompleted` (true and false) and `findByDueDateBefore` (strictly earlier dates only). |
-  | `TaskServiceTest` (5 tests) | Mockito (`@Mock`, `@InjectMocks`) | `TaskService` with a mocked `TaskRepository`: `findAll`, `findById` for a missing id, `update` copies the fields and
-  saves, `update` on a missing id throws `NoSuchElementException` and never saves, `findByCompleted(null)` returns everything. Uses `when(...).thenReturn(...)` and `verify(...)`. |
-  | `TaskControllerTest` (4 tests) | `@WebMvcTest` + `MockMvc` + `@MockitoBean` | `GET /tasks` returns the `tasks` view with a `tasks` model attribute; `GET /tasks/99` shows the
-  `task-not-found` view; `POST /tasks` redirects to `/tasks` with the "Task added!" flash message; `POST /tasks/3/delete` redirects with "Task deleted!". |
-  
-  Each test sets up its own data (`@BeforeEach` or inside the test), `@DataJpaTest` rolls back after every test, and the service and controller tests use mocks, so no test depends on
-  another.
+# Assignment 7: Spring AOP in Taskmaster
+
+Branch: `assignment-7`. Service and repository code are unchanged. All behavior is added by aspects in `net.skillspire.taskmaster.aspect`.
+
+## Setup
+
+I added `spring-boot-starter-aspectj` to `pom.xml`. In Spring Boot 4 this is the renamed version of `spring-boot-starter-aop`. It has no `<version>` because the Spring Boot parent chooses it.
+
+## Key terms (with an example from Taskmaster)
+
+| Term | In my own words | Where it is in my project |
+|---|---|---|
+| **Aspect** | A class that holds extra behavior I want to apply to many methods, so I do not copy it into each one. | `LoggingAspect`, marked `@Aspect` and `@Component`. |
+| **Join point** | A method call that advice is able to attach to. | The call `taskService.update(...)`. |
+| **Advice** | The "when and what": the code that runs and the moment it runs. | `logBefore(...)` with `@Before`, which logs the method name and arguments. |
+| **Pointcut** | The "which": the expression that picks the methods. | `Pointcuts.SERVICE_METHODS`, which selects every method of `TaskService`. |
+| **Weaving** | Spring connecting the aspect to the target methods, at startup, by wrapping the bean in a proxy. | Spring wraps `TaskService` in a proxy, so the call from the controller goes through the aspect first. |
+
+## The five advice types
+
+| Advice | When it runs | Used in my project |
+|---|---|---|
+| `@Before` | Before the method starts. It can stop the call by throwing. | `LoggingAspect.logBefore`, `ValidationAspect.validateId` |
+| `@AfterReturning` | Only if the method finishes normally. It can read the return value. | `LoggingAspect.logAfterReturning` |
+| `@AfterThrowing` | Only if the method throws. It can read the exception. | `LoggingAspect.logAfterThrowing` |
+| `@After` | Always, after success or failure. | Not used. |
+| `@Around` | Wraps the whole call. I start the method myself with `proceed()` and must return the result. | `PerformanceAspect.measureExecutionTime` |
+
+## The three aspects
+
+- **LoggingAspect** (service layer): `@Before` logs the method name and arguments, `@AfterReturning` logs the returned value, `@AfterThrowing` logs the exception type and message. It only observes: after it logs an exception, the exception still continues to the caller.
+- **PerformanceAspect** (repository layer): `@Around` records the time, calls `pjp.proceed()`, records the time again, logs `<method> took <n> ms`, and returns the result. It needs to return the result because it wraps the call. With a `void` return the caller would get `null`.
+- **ValidationAspect** (service layer): `@Before` throws `IllegalArgumentException` when a `Long` or `long` parameter is `null` or negative. It checks the declared parameter types with `MethodSignature.getParameterTypes()`. A plain `instanceof Long` check would miss a `null` id, and it could not tell a null `Long` from a null `Boolean` (for example `findByCompleted(null)`, which is allowed). The id `0` is allowed because the assignment says null or negative.
+
+## Reusable pointcuts
+
+The pointcut expressions live in one class, `Pointcuts`, as `public static final String` constants (`SERVICE_METHODS`, `REPOSITORY_METHODS`). Advice refers to them as `@Before(Pointcuts.SERVICE_METHODS)`, so the expression strings are never copied.
+
+My first version used `@Pointcut` methods in a shared `@Aspect` class and referenced them from other aspects as `Pointcuts.serviceMethods()`. It did not error, but the aspect silently did nothing. I confirmed with a test that writing the `execution(...)` expression directly in `@Before` worked. I switched to String constants, which fixed it.
+
+## Proxy rule I learned
+
+Advice runs only when a call comes from outside the class, through the proxy. A call such as `this.findAll()` from inside `TaskService` hits the real object and skips the advice. That is why my log shows `findByCompleted` but not the inner `findAll`.
+
+## Console output (see `console output.txt`)
+
+Normal run (add a task, then list):
+
+```
+Calling add with [Task{id=null, title='test', ...}]
+save took 410 ms
+add returned Task{id=1, title='test', ...}
+Calling findByCompleted with [null]
+findAll took 439 ms
+findByCompleted returned [Task{id=1, ...}]
+```
+
+Exception run (`/tasks/-1`):
+
+```
+Calling findById with [-1]
+findById threw IllegalArgumentException: Invalid ID in findById: -1 (must not be null or negative)
+```
+
+There is no `PerformanceAspect` line in the exception run. The validation fails in the service layer, so the repository is never called. The first call after startup was slow (3173 ms) because JPA and H2 were warming up.
