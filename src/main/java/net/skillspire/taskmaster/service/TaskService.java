@@ -1,4 +1,4 @@
- package net.skillspire.taskmaster.service;
+package net.skillspire.taskmaster.service;
   
 import java.util.List;
 import java.util.NoSuchElementException;  
@@ -6,24 +6,27 @@ import org.springframework.stereotype.Service;
 import net.skillspire.taskmaster.model.Task;
 import net.skillspire.taskmaster.repository.TaskRepository;
   
-  @Service
-  public class TaskService {
+@Service
+public class TaskService {
+
+    private final TaskRepository taskRepository;
+
+    public TaskService(TaskRepository taskRepository) {
+        this.taskRepository = taskRepository;
+    }
+
+    public Task add(Task task) {
+        if (task.getTitle() == null || task.getTitle().isBlank()) {
+            throw new IllegalArgumentException("title must not be blank");
+        }
+        return taskRepository.save(task);
+    }
+
+    public List<Task> findAll() {
+        return taskRepository.findAll();
+    }
   
-      private final TaskRepository taskRepository;
-  
-      public TaskService(TaskRepository taskRepository) {
-          this.taskRepository = taskRepository;
-      }
-  
-      public Task add(Task task) {
-          return taskRepository.save(task);
-      }
-  
-      public List<Task> findAll() {
-          return taskRepository.findAll();
-      }
-  
-      public Task findById(Long id) {
+    public Task findById(Long id) {
           return taskRepository.findById(id).orElse(null);
       }
   
